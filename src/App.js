@@ -2,6 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Phone, MapPin, ChevronDown } from 'lucide-react';
 import emailjs from '@emailjs/browser';
 
+// ── CHRISTMAS OFFER SETTINGS ──
+// The banner and popup hide automatically after this date/time (Brisbane time).
+// To turn the offer off early, set SHOW_XMAS_OFFER to false.
+const SHOW_XMAS_OFFER = true;
+const XMAS_OFFER_ENDS = new Date('2027-01-01T00:00:00+10:00');
+const XMAS_BURGUNDY = '#642a36';
+const XMAS_CREAM = '#f5f0ea';
+const XMAS_SERIF = "'EB Garamond', 'Playfair Display', Georgia, serif";
+const XMAS_TICKER_ITEMS = [
+  'Christmas Special — 15% off custom portraits',
+  'Christmas commissions now open',
+  'Some gifts are opened. Others are treasured forever.',
+  'Tap here for offer details',
+];
+
 const ArtistPortfolio = () => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [expandedFAQ, setExpandedFAQ] = useState(null);
@@ -17,10 +32,44 @@ const ArtistPortfolio = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showOffer, setShowOffer] = useState(false);
+  const xmasOfferActive = SHOW_XMAS_OFFER && new Date() < XMAS_OFFER_ENDS;
 
   useEffect(() => {
     emailjs.init('Pmhf_2RyBSjCYmGHY');
   }, []);
+
+  // Load the serif font used by the Christmas offer (matches the flyer)
+  useEffect(() => {
+    if (!xmasOfferActive || document.getElementById('xmas-offer-font')) return;
+    const link = document.createElement('link');
+    link.id = 'xmas-offer-font';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap';
+    document.head.appendChild(link);
+  }, [xmasOfferActive]);
+
+  // Offer popup: close with Esc key and stop the page scrolling behind it
+  useEffect(() => {
+    if (!showOffer) return;
+    const onKey = (e) => { if (e.key === 'Escape') setShowOffer(false); };
+    document.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showOffer]);
+
+  const bookChristmasPortrait = () => {
+    setShowOffer(false);
+    setFormData(prev => ({
+      ...prev,
+      message: prev.message || "Hi Asha, I'd like to book a portrait with the Christmas Special (15% off).\n\n"
+    }));
+    setActiveSection('contact');
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -241,6 +290,45 @@ const ArtistPortfolio = () => {
 
   return (
     <div className="min-h-screen bg-white text-gray-900" style={{ fontFamily: "'Lora', serif" }}>
+      {/* ── CHRISTMAS OFFER: scrolling banner (home page only) ── */}
+      {xmasOfferActive && (
+        <style>{`
+          @keyframes xmasTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+          .xmas-ticker-track { display: flex; width: max-content; animation: xmasTicker 38s linear infinite; }
+          .xmas-ticker:hover .xmas-ticker-track, .xmas-ticker:focus-visible .xmas-ticker-track { animation-play-state: paused; }
+          @keyframes xmasFadeIn { from { opacity: 0; } to { opacity: 1; } }
+          @keyframes xmasRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+          .xmas-overlay { animation: xmasFadeIn 0.25s ease-out; }
+          .xmas-card { animation: xmasRise 0.35s ease-out; }
+          @media (prefers-reduced-motion: reduce) {
+            .xmas-ticker-track { animation-duration: 120s; }
+            .xmas-overlay, .xmas-card { animation: none; }
+          }
+        `}</style>
+      )}
+      {xmasOfferActive && activeSection === 'home' && (
+        <button
+          type="button"
+          onClick={() => setShowOffer(true)}
+          className="xmas-ticker w-full overflow-hidden block text-left focus:outline-none"
+          style={{ background: XMAS_BURGUNDY, color: XMAS_CREAM }}
+          aria-label="Christmas Special: 15% off custom portraits. Click for offer details."
+        >
+          <div className="xmas-ticker-track py-2.5" aria-hidden="true">
+            {[0, 1].map(copy => (
+              <div key={copy} className="flex items-center flex-shrink-0">
+                {[...XMAS_TICKER_ITEMS, ...XMAS_TICKER_ITEMS].map((item, i) => (
+                  <span key={i} className="flex items-center whitespace-nowrap text-xs md:text-sm uppercase" style={{ letterSpacing: '0.18em' }}>
+                    <span className="px-6 md:px-8">{item}</span>
+                    <span style={{ color: '#d9b99b' }}>✦</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </button>
+      )}
+
       {/* Navigation */}
       <nav className="sticky top-0 bg-white border-b border-gray-200 z-40">
         <div className="max-w-6xl mx-auto px-4 flex items-center justify-between" style={{ minHeight: '72px' }}>
@@ -1192,6 +1280,93 @@ const ArtistPortfolio = () => {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── CHRISTMAS OFFER: details popup ── */}
+      {xmasOfferActive && showOffer && (
+        <div
+          className="xmas-overlay fixed inset-0 bg-black bg-opacity-60 z-50 flex items-start md:items-center justify-center p-3 md:p-6 overflow-y-auto"
+          onClick={() => setShowOffer(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="xmas-offer-title"
+            className="xmas-card relative w-full max-w-3xl rounded-lg shadow-2xl overflow-hidden my-auto"
+            style={{ background: XMAS_CREAM }}
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowOffer(false)}
+              className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center shadow z-10"
+              aria-label="Close offer details"
+            >
+              <span className="text-2xl leading-none" style={{ color: XMAS_BURGUNDY }}>×</span>
+            </button>
+
+            <div className="px-6 md:px-12 pt-7 md:pt-10 pb-8 md:pb-10">
+              {/* Header row */}
+              <div className="flex items-center justify-between gap-4 pb-4 mb-6 border-b pr-10" style={{ borderColor: '#d8cbb8' }}>
+                <p className="text-xs md:text-sm text-gray-800 uppercase whitespace-nowrap tracking-[0.18em] md:tracking-[0.3em]">Asha Art Shed</p>
+                <p className="hidden sm:block text-xs uppercase font-semibold whitespace-nowrap" style={{ letterSpacing: '0.18em', color: XMAS_BURGUNDY }}>The Christmas Edit</p>
+              </div>
+
+              {/* Headline */}
+              <h2 id="xmas-offer-title" className="mb-4" style={{ fontFamily: XMAS_SERIF, color: XMAS_BURGUNDY, lineHeight: 1.05 }}>
+                <span className="block text-4xl md:text-[3.4rem]">Some gifts are opened.</span>
+                <em className="block text-4xl md:text-[3.4rem]">Others are treasured forever.</em>
+              </h2>
+              <p className="text-base md:text-lg text-gray-700 mb-7 max-w-md" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+                Turn your favourite photograph into a timeless, hand-crafted portrait.
+              </p>
+
+              {/* Photos */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 mb-7 items-center">
+                <img
+                  src="/images/xmas-offer-1.jpg"
+                  alt="Framed coloured portrait of a smiling woman beside cream roses"
+                  className="w-full object-cover"
+                />
+                <div>
+                  <img
+                    src="/images/xmas-offer-2.jpg"
+                    alt="Asha sketching a family portrait in pencil"
+                    className="hidden sm:block w-full object-cover"
+                  />
+                  <p className="sm:mt-2 text-lg md:text-xl italic" style={{ fontFamily: XMAS_SERIF, color: XMAS_BURGUNDY }}>
+                    Made by hand. Gifted with love.
+                  </p>
+                </div>
+              </div>
+
+              {/* Offer + CTA */}
+              <div className="border-t pt-7 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-0" style={{ borderColor: '#d8cbb8' }}>
+                <div className="sm:pr-8">
+                  <p className="text-xs md:text-sm uppercase font-semibold mb-1" style={{ letterSpacing: '0.25em', color: XMAS_BURGUNDY }}>Christmas Special</p>
+                  <p className="text-6xl md:text-7xl leading-none" style={{ fontFamily: XMAS_SERIF, color: XMAS_BURGUNDY }}>15% OFF</p>
+                  <p className="text-xs md:text-sm uppercase font-semibold mt-2" style={{ letterSpacing: '0.25em', color: XMAS_BURGUNDY }}>Custom Portraits</p>
+                </div>
+                <div className="sm:pl-8 sm:border-l flex flex-col justify-center" style={{ borderColor: '#d8cbb8' }}>
+                  <p className="text-lg md:text-xl text-gray-800 mb-4" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+                    Christmas commissions now open.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={bookChristmasPortrait}
+                    className="self-start px-7 py-3 rounded-full text-white text-lg italic shadow-md hover:opacity-90 transition"
+                    style={{ background: XMAS_BURGUNDY, fontFamily: XMAS_SERIF }}
+                  >
+                    Book your portrait →
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Burgundy footer band */}
+            <div className="h-6 md:h-10" style={{ background: XMAS_BURGUNDY }}></div>
           </div>
         </div>
       )}
